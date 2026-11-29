@@ -8,7 +8,7 @@ They win over anything else unless this file says otherwise, with a reason.
 ## Piece
 - Family: client `<key>` / product / internal
 - Kind (STANDARDS.md section 2): <engine | app | cli | automation | site | data>
-- Leaf: <instance and space it reads and writes, e.g. Leaf de la Metálica, space MDB>
+- Leaf: <instance and space it reads and writes, e.g. the client's Leaf, space ABC>
 - Owner: <person>
 - Registered in Leaf: <key of the object that describes this piece>
 

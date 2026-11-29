@@ -13,14 +13,14 @@ Three families, told apart by the name:
 
 | Family | Name | Examples |
 |---|---|---|
-| Client-specific | `<leaf-space-key>-<what>`, lowercase. The prefix is the client's space key in its Leaf | `mdb-app`, `mdb-presupuestos`, `mdb-panel` (La Metálica de Bustio, space MDB) · `etsify-agents` |
+| Client-specific | `<leaf-space-key>-<what>`, lowercase. The prefix is the client's space key in its Leaf | `abc-app`, `abc-presupuestos`, `abc-panel` (a client whose Leaf space is ABC) · `etsify-agents` |
 | Aligera product (sold to several clients) | No prefix, a plain name | `programa-ventanas`, `leaf` |
 | Aligera internal | `aligera-<what>` | `aligera-web`, `.github` (this repo) |
 
 Personal or experimental projects do not live in `aligera-ai`.
 
 Every repo also carries GitHub topics, so the org can be filtered:
-- `client-<key>` (e.g. `client-mdb`), or `product`, or `internal`;
+- `client-<key>` (e.g. `client-abc`), or `product`, or `internal`;
 - one type: `app`, `engine`, `cli`, `automation`, `site`, `data`.
 
 Renaming an existing repo is decided case by case. GitHub redirects old names, but install scripts on client PCs
@@ -36,7 +36,7 @@ Pick the row; do not choose a stack on the day you start.
 | Calculation and business logic | **TypeScript library**, no UI, no network, with tests (`vitest`), `pnpm` | E.g. the window engine. Runs on the client PC (ALI-1000, point 2) |
 | Client desktop app (Omarchy) | **React + TypeScript** screens inside a native window: **Tauri** by default, **Electron** as fallback | Gate: a one-hour Tauri test on the client's real PC (Hyprland + NVIDIA can show blank windows). The React code must not depend on the shell |
 | Omarchy desktop itself (bars, panels, launchers) | What Omarchy already uses (QML / Quickshell, shell scripts) | Only for the desktop shell, never for business screens |
-| Client CLI (talks to Leaf or uses the engine) | **TypeScript**, one CLI per client (`mdb …`) covering Leaf and its add-ons, compiled to a single executable (Bun or Deno) | Shares the engine and the Leaf client with the apps, so a rule changes in one place. Every screen action is also a CLI command, so agents and voice can do it |
+| Client CLI (talks to Leaf or uses the engine) | **TypeScript**, one CLI per client (`abc …`) covering Leaf and its add-ons, compiled to a single executable (Bun or Deno) | Shares the engine and the Leaf client with the apps, so a rule changes in one place. Every screen action is also a CLI command, so agents and voice can do it |
 | Standalone CLI installed on client PCs (no Leaf, no engine) | **Rust** (`clap`), a single binary | Omarchy tools, NAS, micros, device setup. The rule: a CLI's language follows the code it shares |
 | Automations and agents | **Python with `uv`**, dependencies in a PEP 723 header | Micros, WhatsApp, mail, scheduled jobs. Internal scripts that are not installed on client PCs |
 | Hardware glue | Rust (C++ only when the device's SDK requires it) | Microphone, printer, mice and keyboards |
@@ -94,4 +94,4 @@ Client or money repos protect `main`: pull request required, `Aligera checks` re
 3. Copy [templates/README.md](templates/README.md) and [templates/CLAUDE.md](templates/CLAUDE.md), fill them in.
 4. Add the `Aligera checks` workflow.
 5. For client or money repos, protect `main`.
-6. Register the piece in its place in Leaf (ALI-984 for La Metálica) with the repo link.
+6. Register the piece in its place in Leaf (e.g. ALI-984) with the repo link.
