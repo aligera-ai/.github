@@ -1,0 +1,5 @@
+# Read by .githooks/pre-push and by agents (STANDARDS.md section 4).
+# phase: poc | mvp | production. Change it in the same PR that promotes the repo.
+phase=poc
+# tier: client (client repos, products, anything with money or fabrication) | internal
+tier=client

@@ -3,7 +3,7 @@
 Status: **proposal from Javi, 29-nov-2026, pending Rodrigo** (Spanish summary in Leaf:
 [ALI-1001](https://leaf.aligera.ai/o/ALI-1001)). The Leaf side of these rules is
 [ALI-1000](https://leaf.aligera.ai/o/ALI-1000) (build criteria) with rules ALI-997, ALI-998 and ALI-999.
-This file is about the repositories: naming, stack, and how work gets into `main`.
+This file is about the repositories: naming, stack, phases, checks and releases.
 
 Every agent working in an `aligera-ai` repository reads this file first (each repo's `CLAUDE.md` links here).
 
@@ -13,7 +13,7 @@ Three families, told apart by the name:
 
 | Family | Name | Examples |
 |---|---|---|
-| Client-specific | `<leaf-space-key>-<what>`, lowercase. The prefix is the client's space key in its Leaf | `abc-app`, `abc-presupuestos`, `abc-panel` (a client whose Leaf space is ABC) · `etsify-agents` |
+| Client-specific | `<leaf-space-key>-<what>`, lowercase. The prefix is the client's space key in its Leaf | `abc-app`, `abc-presupuestos`, `abc-panel` (a client whose Leaf space is ABC) |
 | Aligera product (sold to several clients) | No prefix, a plain name | `programa-ventanas`, `leaf` |
 | Aligera internal | `aligera-<what>` | `aligera-web`, `.github` (this repo) |
 
@@ -48,7 +48,7 @@ Anything outside this table needs a line in Leaf saying why, before the first co
 
 1. Default branch `main`. History starts with the first commit, and nothing lives without a remote.
 2. `README.md` of one page: what it does, what it reads and writes in Leaf, how to run it, how to test it.
-3. `CLAUDE.md` for agents: start from [templates/CLAUDE.md](templates/CLAUDE.md) and link this file.
+3. `CLAUDE.md` for agents, from the template (section 6), linking this file.
 4. Commits: short, English, Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`…).
 5. **No secrets in the repo**, ever: no `.env`, keys, tokens or passwords. Use `.env.example` with empty values.
    An exposed key is rotated and noted in ALI-309 (never its value).
@@ -56,27 +56,59 @@ Anything outside this table needs a line in Leaf saying why, before the first co
    the repo keeps the path. Generated data that can be rebuilt is not committed.
 7. Client data (names, phones, ID numbers, addresses) never goes into fixtures, samples or test data.
    Real cases are kept anonymous ("cliente tarifa 3") and say where each value comes from.
-8. `.gitignore` from the start (`node_modules/`, `.venv/`, `dist/`, `.env`, OS files).
+8. `.gitignore` from the start (the template's covers `node_modules/`, `.venv/`, `target/`, `dist/`, `.env`, OS files).
 9. Licences: no GPL code inside engines or client apps. GPL tools stay separate and are only called.
+10. **English in the repo**: code, comments, docs, commits, PRs. What the client sees (screens, messages, release notes) in Spanish.
 
-## 4. Extra rules by tier
+## 4. Phases and tiers
 
-| Tier | Which repos | How work gets into `main` |
-|---|---|---|
-| **Client or money** | Every `<client>-*` repo, every product, anything that prices, invoices or cuts | Through a **pull request** with the checks green. The author may merge their own PR once checks pass. No direct pushes to `main` |
-| **Internal** | `aligera-*` | Pull request recommended, direct push allowed |
+Every repo is in one **phase**, written in its `.aligera` file (the pre-push hook reads it):
 
-Code that touches money or fabrication also follows ALI-999: tests with real cases, and a failing real case is
-never fixed by adjusting its data.
+| Phase | What it is | How work gets into `main` | Template |
+|---|---|---|---|
+| **PoC** | Trying an idea. Vibe-coding is fine | Direct push allowed. No review. **Never writes to a client's real Leaf**: it uses the test Leaf | light |
+| **MVP** | A client relies on it, or it writes to a real Leaf | Pull request, reviewed by a fresh agent, local checks green | full |
+| **Production** | Installed on client PCs for daily use | As MVP, and it ships only as releases (section 7) | full |
 
-## 5. Checks on every push
+**Review by default.** From MVP on, every PR is reviewed by an agent that did not write it (skill
+`aligera-review`) before it merges. Skipping it is a deliberate choice, written in the PR body as
+`Review skipped: <reason>`. The author may merge their own PR after the review.
 
-Each repo adds the org workflow `Aligera checks` (Actions → New workflow → "By aligera-ai"). It runs:
-- a secret scan (gitleaks);
-- a size check (fails on any tracked file over 5 MB);
-- the project's own tests (`pnpm test` or `uv run pytest`) when they exist.
+**Tier.** Internal repos (`aligera-*`) may push to `main` at any phase; a pull request is
+recommended. Every client repo and every product follows the phase table.
 
-Client or money repos protect `main`: pull request required, `Aligera checks` required.
+Code that touches money or fabrication also follows ALI-999: tests with real cases, and a failing
+real case is never fixed by adjusting its data.
+
+### Promoting a repo
+- **PoC → MVP** before the first write to a client's real Leaf or the first real use by a client:
+  the full template's docs, an ADR for the stack actually used, tests (real cases where money or
+  fabrication is involved), a clean history (no secrets, heavy files or client data), and
+  `phase=mvp`. One PR, reviewed.
+- **MVP → production** before installing it for daily use: the real-PC test of section 5 passed,
+  releases in place, `phase=production`.
+
+The steps are in the skill `aligera-promote`.
+
+## 5. Checks
+
+GitHub Actions minutes are shared by the whole org (2,000 a month on the Free plan), so the checks
+run **locally on every push** and on GitHub only when it matters.
+
+- **Locally, every push:** the pre-push hook (`.githooks/pre-push`, from the template) checks the
+  commits being pushed for secrets (gitleaks; required from MVP on) and for files over 5 MB, even
+  ones added and deleted again, then runs the project's tests (`pnpm test`, `uv run pytest`,
+  `cargo test`). From MVP on it also refuses a direct push to `main`. The template's
+  `.claude/settings.json` turns the hook on when a Claude Code session starts, so nobody has to
+  remember `git config core.hooksPath .githooks`. Never skip it with `--no-verify`.
+- **On GitHub:** the `Aligera checks` workflow (the same checks on a clean machine) runs only on a
+  `vX.Y.Z` tag, on a PR labelled `ci`, or by hand. Label `ci` when local evidence cannot stand in:
+  workflows, install scripts, anything only a clean machine catches. Each repo's
+  `.github/workflows/checks.yml` only says when to run; the steps live in this repo, so a fix
+  reaches every repo at once.
+
+The Free plan cannot protect `main` on private repos; the hook stands in for that until the org
+moves to GitHub Team.
 
 ### Testing Linux apps without the client's PC
 - **Every day, in Docker** (local and in the checks): the app builds and starts on Linux x86_64, its screens are
@@ -89,9 +121,35 @@ Client or money repos protect `main`: pull request required, `Aligera checks` re
 
 ## 6. Starting a new repo
 
-1. Pick the name (section 1) and the stack row (section 2).
-2. Create it in `aligera-ai`, private, on `main`, with the topics.
-3. Copy [templates/README.md](templates/README.md) and [templates/CLAUDE.md](templates/CLAUDE.md), fill them in.
-4. Add the `Aligera checks` workflow.
-5. For client or money repos, protect `main`.
-6. Register the piece in its place in Leaf (e.g. ALI-984) with the repo link.
+```sh
+gh repo clone aligera-ai/.github ~/.cache/aligera-github 2>/dev/null || git -C ~/.cache/aligera-github pull -q
+~/.cache/aligera-github/scripts/new-repo.sh <name> --kind <kind> --family <client:KEY|product|internal> --size <light|full>
+```
+
+The script checks the name against section 1, creates the private repo on `main` with its topics,
+copies the template ([templates/](templates/): `light` for a PoC or small tool, `full` for an MVP)
+and pushes the first commit. Then fill in `README.md` and `CLAUDE.md` and register the piece in its
+place in Leaf (e.g. ALI-984) with the repo link. The skill `aligera-new-repo` walks through it.
+
+## 7. Releases
+
+Anything installed on a client PC ships as a release, small tools included: a `vX.Y.Z` tag
+(semantic versioning), release notes in Spanish for the people who use it, and the GitHub release
+with its build artifacts. The tag runs the checks on GitHub; a failed tag is not published, and a
+tag is never moved or reused. Client PCs install releases, never a clone of `main`, so we can say
+which version each PC runs and go back. The steps are in the skill `aligera-release`.
+
+## 8. Client PCs
+
+How we reach, support and maintain client PCs is being decided ([ALI-1003](https://leaf.aligera.ai/o/ALI-1003)).
+Already settled for repos:
+- Client PCs hold **no GitHub credentials** and never clone `aligera-ai` repos.
+- What we deliver is versioned and comes from a release; what the client builds on their own is
+  theirs and lives outside `aligera-ai`.
+
+## 9. Skills
+
+The procedures behind these rules (new repo, promote, review, release) are a Claude Code plugin in
+`aligera-ai/aligera-skills`, for people at Aligera:
+`/plugin marketplace add aligera-ai/aligera-skills`, then `/plugin install aligera@aligera`.
+Skills link the rules here instead of copying them.

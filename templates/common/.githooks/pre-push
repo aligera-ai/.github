@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Aligera pre-push checks, from aligera-ai/.github (templates/common). The day-to-day stand-in for CI:
+# GitHub Actions only run on releases, so this is what keeps main clean.
+# Turned on by `git config core.hooksPath .githooks`, which the Claude Code session hook in
+# .claude/settings.json runs by itself. Never skip it with --no-verify.
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+setting() { sed -n "s/^$1=//p" .aligera 2>/dev/null | head -n 1 | tr -d '[:space:]'; }
+phase=$(setting phase); phase=${phase:-poc}
+tier=$(setting tier); tier=${tier:-client}
+
+zero=0000000000000000000000000000000000000000
+fail() { echo "pre-push: $*" >&2; exit 1; }
+warn() { echo "pre-push: $*" >&2; }
+
+# 1. main changes only through a pull request, except in a PoC or an internal repo (STANDARDS.md section 4).
+ranges=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "$remote_sha" != "$zero" ] \
+     && [ "$phase" != "poc" ] && [ "$tier" != "internal" ]; then
+    fail "this repo is at phase '$phase', so main only changes through a pull request. Push a branch and open one."
+  fi
+  if [ "$remote_sha" = "$zero" ]; then ranges+=("$local_sha --not --remotes"); else ranges+=("$remote_sha..$local_sha"); fi
+done
+
+# 2. No secrets in the commits being pushed.
+if command -v gitleaks >/dev/null 2>&1; then
+  for range in ${ranges[@]+"${ranges[@]}"}; do
+    gitleaks git --redact --no-banner --log-opts="$range" . >/dev/null \
+      || fail "gitleaks found a possible secret. Run: gitleaks git --redact --log-opts=\"$range\" ."
+  done
+elif [ "$phase" = "poc" ]; then
+  warn "gitleaks is not installed, so secrets were not checked (pacman -S gitleaks / brew install gitleaks)."
+else
+  fail "install gitleaks first (pacman -S gitleaks / brew install gitleaks): it is required from MVP on."
+fi
+
+# 3. No file over 5 MB in any commit being pushed (a file added and then deleted still stays in history).
+big=""
+for range in ${ranges[@]+"${ranges[@]}"}; do
+  # shellcheck disable=SC2086 # the range may hold several rev-list arguments
+  big+=$(git rev-list --objects $range \
+    | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' \
+    | awk '$1 == "blob" && $2 > 5242880 { $1 = ""; $2 = ""; sub(/^  /, "  "); print }' || true)
+done
+[ -z "$big" ] || fail "files over 5 MB in the commits being pushed (move them to Backblaze, keep the path, and rewrite these commits before pushing):
+$big"
+
+# 4. The project's own tests, when there are any.
+if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)" 2>/dev/null; then
+  if [ -f package-lock.json ]; then npm test; elif [ -f yarn.lock ]; then yarn test; else pnpm test; fi \
+    || fail "tests failed."
+fi
+if [ -f pyproject.toml ] && { [ -d tests ] || [ -d test ]; }; then
+  uv run pytest -q || fail "tests failed."
+fi
+if [ -f Cargo.toml ]; then
+  cargo test --quiet || fail "tests failed."
+fi
+
+exit 0
