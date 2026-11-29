@@ -1,0 +1,52 @@
+name: Aligera checks
+
+on:
+  push:
+    branches: [$default-branch]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: No tracked file over 5 MB
+        run: |
+          big=$(git ls-files -z | while IFS= read -r -d '' f; do
+            if [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 5242880 ]; then echo "$f"; fi
+          done || true)
+          if [ -n "$big" ]; then
+            echo "Files over 5 MB (move them to Backblaze and keep the path):"
+            echo "$big"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: 22
+
+      - name: Node tests
+        if: hashFiles('package.json') != ''
+        run: |
+          if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile && runner="pnpm"
+          elif [ -f package-lock.json ]; then npm ci && runner="npm"
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --frozen-lockfile && runner="yarn"
+          else corepack enable && pnpm install && runner="pnpm"; fi
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then $runner test; else echo "No test script"; fi
+
+      - uses: astral-sh/setup-uv@v6
+        if: hashFiles('pyproject.toml') != ''
+
+      - name: Python tests
+        if: hashFiles('pyproject.toml') != ''
+        run: |
+          if [ -d tests ] || [ -d test ]; then uv run pytest; else echo "No tests folder"; fi

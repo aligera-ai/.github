@@ -1,0 +1,6 @@
+{
+  "name": "Aligera checks",
+  "description": "Secret scan, no files over 5 MB, and the project's tests.",
+  "iconName": "octicon shield-check",
+  "categories": ["Continuous integration"]
+}
