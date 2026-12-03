@@ -3,7 +3,7 @@
 #
 #   scripts/new-repo.sh <name> --kind <kind> --family <client:KEY|product|internal> [--size light|full] [--dir <parent>] [--local]
 #
-#   --kind    engine | app | cli | automation | site | data   (STANDARDS.md section 2)
+#   --kind    engine | app | cli | automation | desktop | site | data   (STANDARDS.md section 1)
 #   --family  client:abc (a client whose Leaf space is ABC), product, or internal
 #   --size    light (PoC or small tool, the default) or full (MVP or production)
 #   --dir     folder to create the repo in (default: the current folder)
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case $kind in engine|app|cli|automation|site|data) ;; *) die "--kind must be engine, app, cli, automation, site or data" ;; esac
+case $kind in engine|app|cli|automation|desktop|site|data) ;; *) die "--kind must be engine, app, cli, automation, desktop, site or data" ;; esac
 case $size in light|full) ;; *) die "--size must be light or full" ;; esac
 case $family in
   client:*) key=$(echo "${family#client:}" | tr '[:upper:]' '[:lower:]')

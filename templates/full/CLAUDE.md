@@ -9,7 +9,7 @@ The design is [docs/design.md](docs/design.md); decisions that are hard to undo 
 
 ## Piece
 - Family: client `<key>` / product / internal
-- Kind (STANDARDS.md section 2): <engine | app | cli | automation | site | data>
+- Kind (STANDARDS.md section 2): <engine | app | cli | automation | desktop | site | data>
 - Phase: see `.aligera` (mvp | production)
 - Leaf: <instance and space it reads and writes>
 - Owner: <person>

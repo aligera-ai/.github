@@ -10,7 +10,7 @@ STANDARDS.md section 4, "Promoting a repo".
 
 ## Piece
 - Family: client `<key>` / product / internal
-- Kind (STANDARDS.md section 2): <engine | app | cli | automation | site | data>
+- Kind (STANDARDS.md section 2): <engine | app | cli | automation | desktop | site | data>
 - Phase: see `.aligera` (poc | mvp | production)
 - Leaf: <instance and space it reads and writes, e.g. the client's Leaf, space ABC>
 - Owner: <person>

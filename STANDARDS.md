@@ -21,7 +21,10 @@ Personal or experimental projects do not live in `aligera-ai`.
 
 Every repo also carries GitHub topics, so the org can be filtered:
 - `client-<key>` (e.g. `client-abc`), or `product`, or `internal`;
-- one type: `app`, `engine`, `cli`, `automation`, `site`, `data`.
+- one type: `app`, `engine`, `cli`, `automation`, `desktop` (Omarchy configuration and themes), `site`, `data`.
+
+While the org is being sorted out, two more family topics mark repos waiting for a decision: `personal`
+(a personal project that should leave the org) and `to-decide` (family not settled yet).
 
 Renaming an existing repo is decided case by case. GitHub redirects old names, but install scripts on client PCs
 that clone by URL must be updated in the same change.
