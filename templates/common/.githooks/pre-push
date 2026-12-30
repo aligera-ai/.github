@@ -24,14 +24,27 @@ while read -r local_ref local_sha remote_ref remote_sha; do
      && [ "$phase" != "poc" ] && [ "$tier" != "internal" ]; then
     fail "this repo is at phase '$phase', so main only changes through a pull request. Push a branch and open one."
   fi
-  if [ "$remote_sha" = "$zero" ]; then ranges+=("$local_sha --not --remotes"); else ranges+=("$remote_sha..$local_sha"); fi
+  if [ "$remote_sha" = "$zero" ]; then ranges+=("$local_sha --not --remotes"); continue; fi
+  # The remote may hold commits this clone has never fetched. Without them the range cannot be read, so bring them
+  # by SHA: that leaves the remote-tracking branches alone, and --force-with-lease with them.
+  range="$remote_sha..$local_sha"
+  if ! git rev-list "$range" >/dev/null 2>&1; then
+    git fetch --quiet --no-tags --no-write-fetch-head "${2:-origin}" "$remote_sha" </dev/null || true
+    git rev-list "$range" >/dev/null \
+      || fail "cannot read the commits being pushed to $remote_ref ($range), so they were not checked. Run git fetch and push again."
+  fi
+  ranges+=("$range")
 done
 
 # 2. No secrets in the commits being pushed.
 if command -v gitleaks >/dev/null 2>&1; then
   for range in ${ranges[@]+"${ranges[@]}"}; do
-    gitleaks git --redact --no-banner --log-opts="$range" . >/dev/null \
-      || fail "gitleaks found a possible secret. Run: gitleaks git --redact --log-opts=\"$range\" ."
+    # gitleaks exits 0 even when git fails under it, so anything it logs as an error stops the push too.
+    status=0
+    errors=$(gitleaks git --redact --no-banner --log-level error --log-opts="$range" . 2>&1 >/dev/null) || status=$?
+    [ -z "$errors" ] || fail "gitleaks could not check the commits being pushed ($range):
+$errors"
+    [ "$status" -eq 0 ] || fail "gitleaks found a possible secret. Run: gitleaks git --redact --log-opts=\"$range\" ."
   done
 elif [ "$phase" = "poc" ]; then
   warn "gitleaks is not installed, so secrets were not checked (pacman -S gitleaks / brew install gitleaks)."
@@ -45,7 +58,8 @@ for range in ${ranges[@]+"${ranges[@]}"}; do
   # shellcheck disable=SC2086 # the range may hold several rev-list arguments
   big+=$(git rev-list --objects $range \
     | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' \
-    | awk '$1 == "blob" && $2 > 5242880 { $1 = ""; $2 = ""; sub(/^  /, "  "); print }' || true)
+    | awk '$1 == "blob" && $2 > 5242880 { $1 = ""; $2 = ""; sub(/^  /, "  "); print }') \
+    || fail "git could not list the files in the commits being pushed ($range), so their size was not checked."
 done
 [ -z "$big" ] || fail "files over 5 MB in the commits being pushed (move them to Backblaze, keep the path, and rewrite these commits before pushing):
 $big"
